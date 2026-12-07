@@ -315,6 +315,8 @@ class StRuntimeSuite extends munit.FunSuite {
       def options(xs: List[String])(using ComponentManager) =
         ComponentManager.forEachC(xs)((c, r) => { given ComponentManager = c; s"""<option ${StRuntime.attr("value", r)}>$r</option>""" })
       s"""<select id="v" ${StRuntime.attr("value", v)}>${options(roles)}</select>
+         |<select id="s" ${StRuntime.attr("value", "member")}>${options(roles)}</select>
+         |<select id="t" ${StRuntime.attr("value", "b")}><option value="a">a</option><option value="b">b</option></select>
          |<select id="m" ${StRuntime.model(m)}>${options(roles)}</select>
          |<select id="w" ${StRuntime.attr("value", w)}>${ComponentManager.forEachC(opts)((c, r) => {
           given ComponentManager = c; s"""<option ${StRuntime.attr("value", r)}>$r</option>"""
@@ -322,6 +324,9 @@ class StRuntimeSuite extends munit.FunSuite {
     }
     flush().flatMap { _ =>
       assertEquals(q[HTMLSelectElement](root, "#v").value, "member")
+      // 静的な値(リアクティブでない)でも選ぶ. select の value 属性はブラウザが使わないため
+      assertEquals(q[HTMLSelectElement](root, "#s").value, "member")
+      assertEquals(q[HTMLSelectElement](root, "#t").value, "b")
       assertEquals(q[HTMLSelectElement](root, "#m").value, "member")
       v := "owner"
       assertEquals(q[HTMLSelectElement](root, "#v").value, "owner")

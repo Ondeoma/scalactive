@@ -182,10 +182,25 @@ object StRuntime {
     tracked(v) match {
       case Left(true) => s" $name"
       case Left(false | null | None) => ""
-      case Left(Some(x)) => s""" $name="${escape(String.valueOf(x))}""""
-      case Left(x) => s""" $name="${escape(String.valueOf(x))}""""
+      case Left(Some(x)) => staticAttr(name, String.valueOf(x))
+      case Left(x) => staticAttr(name, String.valueOf(x))
       case Right(r) => ComponentManager.el(anyAttrEffect(name, r))
     }
+  }
+
+  /**
+   * 変化しない属性. value は select では属性が効かない(選ばれない)ため、プロパティにも入れます
+   * (選択肢を v-for で後から作るときも選べるよう、FormProps が値を覚えます).
+   */
+  private def staticAttr(name: String, v: String)(using cm: ComponentManager): ATTR = {
+    val a = s""" $name="${escape(v)}""""
+    if (name.equalsIgnoreCase("value")) a + ComponentManager.el(staticValueEffect(v)) else a
+  }
+
+  private def staticValueEffect(v: String): ElementEffectF = ele => AttrController { ac =>
+    ac.element = Some(ele)
+    FormProps.sync(ele, "value", Some(v))
+    Right(ac)
   }
 
   /** 属性に値を設定します. trueは値なし、false・null・Noneは属性を外し、Some(x)・それ以外は文字列にします. */
