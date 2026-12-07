@@ -304,6 +304,41 @@ class StRuntimeSuite extends munit.FunSuite {
     assertEquals(select.value, "b")
   }
 
+  test(":value・model: selectの選択肢をv-forで後から作っても、バインドした値を選ぶ") {
+    import scala.scalajs.concurrent.JSExecutionContext.Implicits.queue
+    val roles = List("owner", "member")
+    val v = RV("member")
+    val m = RV("member")
+    val opts = RV(List("a"))
+    val w = RV("c")
+    val root = mount { implicit cm =>
+      def options(xs: List[String])(using ComponentManager) =
+        ComponentManager.forEachC(xs)((c, r) => { given ComponentManager = c; s"""<option ${StRuntime.attr("value", r)}>$r</option>""" })
+      s"""<select id="v" ${StRuntime.attr("value", v)}>${options(roles)}</select>
+         |<select id="m" ${StRuntime.model(m)}>${options(roles)}</select>
+         |<select id="w" ${StRuntime.attr("value", w)}>${ComponentManager.forEachC(opts)((c, r) => {
+          given ComponentManager = c; s"""<option ${StRuntime.attr("value", r)}>$r</option>"""
+        })}</select>""".stripMargin
+    }
+    flush().flatMap { _ =>
+      assertEquals(q[HTMLSelectElement](root, "#v").value, "member")
+      assertEquals(q[HTMLSelectElement](root, "#m").value, "member")
+      v := "owner"
+      assertEquals(q[HTMLSelectElement](root, "#v").value, "owner")
+      // 選択肢が後から増えて、バインドした値の選択肢ができたら選ぶ
+      opts := List("a", "b", "c")
+      flush()
+    }.flatMap { _ =>
+      assertEquals(q[HTMLSelectElement](root, "#w").value, "c")
+      // 利用者が選び直した値(model)は、選択肢を作り直しても保たれる
+      val sel = q[HTMLSelectElement](root, "#m")
+      sel.value = "owner"
+      fire(sel, "change")
+      assertEquals(m.v, "owner")
+      flush()
+    }.map(_ => assertEquals(q[HTMLSelectElement](root, "#m").value, "owner"))
+  }
+
   test(":checked: 利用者がクリックした後でも、バインド元を変えるとチェックの表示が変わる") {
     val c = RV(true)
     val root = mount { implicit cm => s"""<input type="checkbox" ${StRuntime.attr("checked", c)}>""" }

@@ -2,6 +2,8 @@ package io.github.ondeoma.scalactive.controllers.attrs
 
 import org.scalajs.dom.*
 
+import scala.scalajs.js
+
 /**
  * フォーム部品の属性に合わせて、表示に使われるDOMプロパティも書き換えます.
  *
@@ -23,7 +25,7 @@ object FormProps {
           // file の value には空文字しか代入できない
           case i: HTMLInputElement => if (i.`type` != "file" && i.value != v) i.value = v
           case t: HTMLTextAreaElement => if (t.value != v) t.value = v
-          case s: HTMLSelectElement => if (s.value != v) s.value = v
+          case s: HTMLSelectElement => selectValue(s, v)
           case _ => ()
         }
       case "checked" =>
@@ -37,6 +39,41 @@ object FormProps {
           case _ => ()
         }
       case _ => ()
+    }
+  }
+
+  private val WantedKey = "__scalactiveSelectValue"
+  private val WatchedKey = "__scalactiveSelectWatched"
+
+  /**
+   * selectの値を選びます.
+   *
+   * 選択肢の無い値は選べません. v-forで作る選択肢はselectの後から足されるため、そのままでは先頭の選択肢が選ばれたままになります.
+   * そこで選びたい値を覚えておき、選択肢が足されたり変わったりしたとき(MutationObserver)に選び直します.
+   * 利用者が選び直したとき(change)は、その値を覚え直します(選択肢を作り直しても、利用者の選択に戻さないため).
+   */
+  def selectValue(s: HTMLSelectElement, v: String): Unit = {
+    val d = s.asInstanceOf[js.Dynamic]
+    d.updateDynamic(WantedKey)(v)
+    if (s.value != v) s.value = v
+    if (js.isUndefined(d.selectDynamic(WatchedKey))) {
+      d.updateDynamic(WatchedKey)(true)
+      s.addEventListener("change", (_: Event) => d.updateDynamic(WantedKey)(s.value))
+      new MutationObserver((_, _) => reselect(s)).observe(s, new MutationObserverInit {
+        childList = true
+        subtree = true
+        attributes = true
+        attributeFilter = js.Array("value")
+      })
+    }
+  }
+
+  /** 覚えておいた値の選択肢ができていれば、それを選びます */
+  private def reselect(s: HTMLSelectElement): Unit = {
+    val w = s.asInstanceOf[js.Dynamic].selectDynamic(WantedKey)
+    if (!js.isUndefined(w)) {
+      val v = String.valueOf(w)
+      if (s.value != v && (0 until s.options.length).exists(i => s.options(i).value == v)) s.value = v
     }
   }
 

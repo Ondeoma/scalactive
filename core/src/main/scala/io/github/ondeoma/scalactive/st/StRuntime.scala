@@ -627,6 +627,9 @@ object StRuntime {
     def write(ele: HTMLElement, a: A, trim: Boolean): Unit = {
       if (isCheckable(ele)) {
         dyn(ele).checked = elementValue(ele) == toS(a)
+      } else if (isSelect(ele)) {
+        // 選択肢が後から作られても選べるよう、FormPropsに値を覚えさせる
+        FormProps.selectValue(ele.asInstanceOf[HTMLSelectElement], toS(a))
       } else if (!read(ele, a, trim).contains(a)) {
         // 入力途中の値(末尾の空白や"1."など)を書き換えないよう、読み取り結果が異なる場合のみ反映する
         dyn(ele).value = toS(a)
