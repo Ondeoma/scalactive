@@ -53,12 +53,25 @@ object FormProps {
    * 利用者が選び直したとき(change)は、その値を覚え直します(選択肢を作り直しても、利用者の選択に戻さないため).
    */
   def selectValue(s: HTMLSelectElement, v: String): Unit = {
-    val d = s.asInstanceOf[js.Dynamic]
-    d.updateDynamic(WantedKey)(v)
+    watch(s, v)
     if (s.value != v) s.value = v
+  }
+
+  /** 複数選択のselectで、値の一覧を選びます. 選択肢が後から足されたときの扱いは [[selectValue]] と同じです */
+  def selectValues(s: HTMLSelectElement, vs: Seq[String]): Unit = {
+    watch(s, js.Array(vs*))
+    selectAll(s, vs.toSet)
+  }
+
+  /** 選びたい値(文字列、または複数選択なら文字列の配列)を覚え、初回は選択肢の変化と利用者の選択を見張ります */
+  private def watch(s: HTMLSelectElement, wanted: js.Any): Unit = {
+    val d = s.asInstanceOf[js.Dynamic]
+    d.updateDynamic(WantedKey)(wanted)
     if (js.isUndefined(d.selectDynamic(WatchedKey))) {
       d.updateDynamic(WatchedKey)(true)
-      s.addEventListener("change", (_: Event) => d.updateDynamic(WantedKey)(s.value))
+      s.addEventListener("change", (_: Event) => d.updateDynamic(WantedKey)(
+        if (s.multiple) js.Array(selectedValues(s)*) else s.value
+      ))
       new MutationObserver((_, _) => reselect(s)).observe(s, new MutationObserverInit {
         childList = true
         subtree = true
@@ -68,12 +81,26 @@ object FormProps {
     }
   }
 
+  private def options(s: HTMLSelectElement): Seq[HTMLOptionElement] =
+    (0 until s.options.length).map(i => s.options(i))
+
+  /** 選ばれている選択肢の値の一覧(複数選択のselect用) */
+  def selectedValues(s: HTMLSelectElement): List[String] = options(s).filter(_.selected).map(_.value).toList
+
+  /** 値の一覧に入る選択肢だけを選びます(選択が変わらない選択肢には代入しない) */
+  private def selectAll(s: HTMLSelectElement, vs: Set[String]): Unit =
+    options(s).foreach { o =>
+      val sel = vs.contains(o.value)
+      if (o.selected != sel) o.selected = sel
+    }
+
   /** 覚えておいた値の選択肢ができていれば、それを選びます */
   private def reselect(s: HTMLSelectElement): Unit = {
     val w = s.asInstanceOf[js.Dynamic].selectDynamic(WantedKey)
-    if (!js.isUndefined(w)) {
+    if (js.Array.isArray(w)) selectAll(s, w.asInstanceOf[js.Array[Any]].map(String.valueOf(_)).toSet)
+    else if (!js.isUndefined(w)) {
       val v = String.valueOf(w)
-      if (s.value != v && (0 until s.options.length).exists(i => s.options(i).value == v)) s.value = v
+      if (s.value != v && options(s).exists(_.value == v)) s.value = v
     }
   }
 

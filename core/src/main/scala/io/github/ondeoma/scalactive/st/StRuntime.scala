@@ -681,14 +681,9 @@ object StRuntime {
     /** チェックボックスのグループ、または複数選択のselect. */
     given ModelBinding[List[String]] = new ModelBinding[List[String]] {
 
-      private def options(ele: HTMLElement): List[js.Dynamic] = {
-        val os = dyn(ele).options
-        (0 until os.length.asInstanceOf[Int]).map(i => os.item(i)).toList
-      }
-
       def write(ele: HTMLElement, a: List[String], trim: Boolean): Unit = {
         if (isSelect(ele)) {
-          options(ele).foreach(o => o.selected = a.contains(String.valueOf(o.value)))
+          FormProps.selectValues(ele.asInstanceOf[HTMLSelectElement], a)
         } else {
           dyn(ele).checked = a.contains(elementValue(ele))
         }
@@ -696,7 +691,7 @@ object StRuntime {
 
       def read(ele: HTMLElement, current: List[String], trim: Boolean): Option[List[String]] = {
         if (isSelect(ele)) {
-          Some(options(ele).filter(_.selected.asInstanceOf[Boolean]).map(o => String.valueOf(o.value)))
+          Some(FormProps.selectedValues(ele.asInstanceOf[HTMLSelectElement]))
         } else {
           val v = elementValue(ele)
           if (checked(ele)) Some(if (current.contains(v)) current else current :+ v)
